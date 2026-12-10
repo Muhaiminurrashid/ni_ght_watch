@@ -1,0 +1,423 @@
+{
+ "night": "TEST-DECIDE-01",
+ "waves": [],
+ "deliveries": [
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 1,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-101",
+       "customer_id": "C-101",
+       "balance": 50000
+      },
+      {
+       "account_id": "A-102",
+       "customer_id": "C-102",
+       "balance": 2000
+      }
+     ],
+     "rules": {
+      "version": "R-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-HOLD-01",
+        "priority": 10,
+        "enabled": true,
+        "text": "If the customer's SIM was swapped 60 minutes ago or less, and the amount is 10000 Taka or more, hold it for the analysts as an account takeover, and keep checking the rest."
+       },
+       {
+        "id": "R-DEC-01",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the amount is 40000 Taka or more, and it's a transfer to a payee they have never paid before, decline it as an account takeover, freeze the account, and don't check any further rules."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 2,
+    "type": "SIM_SWAP",
+    "ts": "2026-12-10T22:05:00+06:00",
+    "received_at": "2026-12-10T22:05:01+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 3,
+    "type": "SALARY_CREDIT",
+    "ts": "2026-12-10T22:10:00+06:00",
+    "received_at": "2026-12-10T22:10:00+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-101",
+    "amount": 10000,
+    "source": "ByteCorp Ltd"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 60000
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 4,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:15:00+06:00",
+    "received_at": "2026-12-10T22:15:02+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-101",
+    "amount": 15000,
+    "rail": "NPSB",
+    "device_id": "D-01",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-500",
+     "bank": "Eastern Bank",
+     "name": "Test Trader",
+     "first_seen": null
+    },
+    "memo": "urgent payment"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-HOLD-01"
+    ],
+    "actions": [],
+    "balance_after": 45000,
+    "facts": {
+     "f.mins_since_sim_swap": 10,
+     "counterparty.is_new": true
+    }
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 5,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:20:00+06:00",
+    "received_at": "2026-12-10T22:20:01+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-101",
+    "amount": 10000,
+    "rail": "INTERNAL",
+    "device_id": "D-01",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "A-102",
+     "bank": "Byte City Bank",
+     "name": "Friend",
+     "first_seen": "2026-01-15"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "HOLD_CAPACITY_EXCEEDED"
+    ],
+    "matched_rules": [
+     "R-HOLD-01"
+    ],
+    "actions": [],
+    "balance_after": 35000,
+    "facts": {
+     "f.mins_since_sim_swap": 15,
+     "counterparty.is_new": false
+    }
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 6,
+    "type": "ANALYST_VERDICT",
+    "ts": "2026-12-10T22:25:00+06:00",
+    "received_at": "2026-12-10T22:25:00+06:00",
+    "ref_seq": 4,
+    "verdict": "FRAUD"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 7,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:30:00+06:00",
+    "received_at": "2026-12-10T22:30:01+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-101",
+    "amount": 45000,
+    "rail": "NPSB",
+    "device_id": "D-01",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-999",
+     "bank": "City Bank",
+     "name": "New Payee",
+     "first_seen": null
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-HOLD-01",
+     "R-DEC-01"
+    ],
+    "actions": [
+     {
+      "type": "FREEZE",
+      "account_id": "A-101"
+     }
+    ],
+    "balance_after": 50000,
+    "facts": {
+     "f.mins_since_sim_swap": 25,
+     "counterparty.is_new": true
+    }
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 8,
+    "type": "BILL_PAY",
+    "ts": "2026-12-10T22:35:00+06:00",
+    "received_at": "2026-12-10T22:35:00+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-101",
+    "amount": 1000,
+    "biller_category": "ELECTRICITY"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "ACCOUNT_FROZEN"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 50000
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 9,
+    "type": "MFS_CASHOUT",
+    "ts": "2026-12-10T22:40:00+06:00",
+    "received_at": "2026-12-10T22:40:00+06:00",
+    "customer": {
+     "id": "C-102",
+     "segment": "STUDENT",
+     "age_band": "18-25",
+     "account_age_days": 120,
+     "last_active_days": 0,
+     "avg_monthly_out": 5000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-102",
+    "amount": 20000,
+    "agent_id": "AG-77",
+    "geo": "Rajshahi"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 12000
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 10,
+    "type": "BILL_PAY",
+    "ts": "2026-12-10T22:45:00+06:00",
+    "received_at": "2026-12-10T22:45:00+06:00",
+    "customer": {
+     "id": "C-102",
+     "segment": "STUDENT",
+     "age_band": "18-25",
+     "account_age_days": 120,
+     "last_active_days": 0,
+     "avg_monthly_out": 5000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-102",
+    "amount": -500,
+    "biller_category": "INTERNET"
+   },
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 2,
+    "type": "SIM_SWAP",
+    "ts": "2026-12-10T22:05:05+06:00",
+    "received_at": "2026-12-10T22:05:05+06:00",
+    "customer": {
+     "id": "C-101",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 730,
+     "last_active_days": 2,
+     "avg_monthly_out": 25000,
+     "home_geo": "Dhaka"
+    }
+   },
+   "status": 409,
+   "body": {
+    "error": "PAYLOAD_MISMATCH"
+   }
+  },
+  {
+   "wave": "seq",
+   "event": {
+    "session_id": "S-TEST-01",
+    "seq": 10,
+    "type": "SESSION_END",
+    "ts": "2026-12-10T23:00:00+06:00",
+    "received_at": "2026-12-10T23:00:00+06:00"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}
