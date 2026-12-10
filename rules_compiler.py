@@ -161,13 +161,20 @@ def _prep(cond: str, qv):
     c = re.sub(r"\([^)]*\)", " ", c)
     c = re.sub(r"on top of (?:both|all) of (?:those|these|them)|on top of (?:that|those|these|both|all)"
                r"|in addition to (?:both |all )?(?:of )?(?:those|these|that)", " ", c)
-    c = re.sub(r"transfers,? (?:mfs )?cash-?outs,? card payments,? or bill payments", " outgoing_kinds ", c)
-    c = re.sub(r"transfers or (?:mfs )?cash-?outs", " transfers_or_cashouts ", c)
-    c = re.sub(r"(?:transfers or logins|logins or transfers)", " transfers_or_logins ", c)
+    c = re.sub(r",?\s*(?:not (?:counting|including)|excluding) (?:this|the current|it)(?: [\w-]+)?\s*,?", " ", c)
+    c = re.sub(r",?\s*\b(?:counting|including|plus) (?:this|the current|it)(?: [\w-]+)?\s*,?", " including this ", c)
+    c = re.sub(r",?\s*both ends(?: of the window)? included\s*,?", " ", c)
+    c = re.sub(r",?\s*rounded down\s*,?", " ", c)
+    c = re.sub(r",?\s*counted on a calendar in dhaka\s*,?", " ", c)
+    c = re.sub(r"\b(?:is\s+)?missing\s+or\s+null\b|\bis\s+null\s+or\s+missing\b", " ismissing ", c)
+    c = re.sub(r"(?:a\s+)?transfers?,? (?:mfs )?cash-?outs?,? card payments?,? or bill payments?", " outgoing_kinds ", c)
+    c = re.sub(r"transfers? or (?:mfs )?cash-?outs?", " transfers_or_cashouts ", c)
+    c = re.sub(r"(?:transfers? or logins?|logins? or transfers?)", " transfers_or_logins ", c)
     c = re.sub(r"\bor (?:more|higher|older)\b", "ormore", c)
     c = re.sub(r"\bor (?:less|fewer|lower)\b", "orless", c)
     c = re.sub(r"\b(is (?:one|none) of) (?:these|the following)\s*:", r"\1", c)
     c = re.sub(r"contains any of (?:these|the following),?\s*(?:ignoring case)?\s*:?", " containsany ", c)
+    c = re.sub(r",?\s*ignoring case\b", " ", c)
     c = re.sub(r"an empty list of values", " emptylist ", c)
     lists: list[list[str]] = []
 
@@ -308,7 +315,9 @@ EVENT_FIELDS = [
     (r"\bmemo\b", "event.memo", "str"),
     (r"(?:payee|counterparty)'?s? bank|bank of the payee", "event.counterparty.bank", "str"),
     (r"(?:payee|counterparty)'?s? name|name of the payee", "event.counterparty.name", "str"),
-    (r"(?:payee|counterparty)'?s? account|payee account|account of the payee", "event.counterparty.account_id", "str"),
+    (r"date .{0,30}first paid|first[ _]seen date", "event.counterparty.first_seen", "str"),
+    (r"(?:payee|counterparty)'?s? account|payee account|account of the payee|\b(?:the )?(?:payee|counterparty)\b",
+     "event.counterparty.account_id", "str"),
     (r"beneficiary.{0,25}bank", "event.beneficiary.bank", "str"),
     (r"beneficiary.{0,25}name", "event.beneficiary.name", "str"),
     (r"beneficiary.{0,25}account|saved (?:payee|beneficiary)", "event.beneficiary.account_id", "str"),
@@ -400,12 +409,12 @@ def resolve_subject(a, win, inc):
                r"(?:from|at|in) (?:their|the customer's|his|her) (?:home|usual)|at home|from home|geo_is_home") \
             and not _has(a, r"qzq|lstl"):
         return "txn.geo_is_home", "bool", None
-    if _has(a, r"first paid"):
+    if _has(a, r"first paid") and not _has(a, r"\bdate\b"):
         return "counterparty.first_seen_days", "num", None
     if _has(a, r"confirmed.{0,12}fraud|fraudster"):
         return "counterparty.confirmed_fraud", "bool", None
-    if _has(a, r"never paid|not (?:yet )?paid|first[- ]time payee|new payee|already paid|has paid|have paid|previously paid|"
-               r"paid (?:this|the) payee (?:before|already)"):
+    if _has(a, r"never paid|not (?:yet )?paid|first[- ]time payee|new payee|(?:payee|counterparty) is new|"
+               r"already paid|has paid|have paid|previously paid|paid (?:this|the) payee (?:before|already)"):
         return "counterparty.is_new", "bool", None
     # --- outgoing-payment features
     if _has(a, r"outgoing"):
@@ -533,10 +542,13 @@ def parse_atom(a, qv, lists):
         return {"fact": kw, "op": "eq", "value": extra}
 
     # ---- operator
-    if re.search(r"\bmissing\b|\bis null\b|\bnot present\b", a):
+    if re.search(r"\bismissing\b|\bmissing\b|\bis null\b|\bnot present\b", a):
         return {"fact": kw, "op": "is_missing", "value": None}
     lits = _literals(a, qv, lists)
-    typed = re.search(r"the number (-?\d+)", a)
+    typed_num = re.search(r"\bthe (?:number|integer) (-?\d+)\b", a)
+    typed_str = re.search(r"\bthe string qzq(\d+)qzq\b", a)
+    typed_bool = re.search(r"\bthe boolean (true|false)\b", a)
+    has_typed = bool(typed_num or typed_str or typed_bool)
     if "containsany" in a:
         op = "contains_any"
     elif re.search(r"\bis none of\b|\bis not one of\b|\bnone of\b", a):
@@ -582,12 +594,21 @@ def parse_atom(a, qv, lists):
             raise CompileError("no band values")
         return {"fact": kw, "op": op, "value": value}
 
+    if has_typed:
+        if typed_num:
+            tval = int(typed_num.group(1))
+        elif typed_str:
+            tval = qv[int(typed_str.group(1))]
+        else:
+            tval = typed_bool.group(1) == "true"
+        return {"fact": kw, "op": op, "value": tval}
+
     if kind == "bool" and not any(isinstance(x, bool) for x in lits):
         neg = bool(re.search(r"\bnot\b|n't|\bnever\b|\balready\b|\bhas paid\b|\bhave paid\b|\bpreviously\b|\baway\b|"
                              r"\boutside\b|\bfailed\b|\bunsuccessful\b|did not", a))
         if kw == "counterparty.is_new":
             neg = bool(re.search(r"already paid|has paid|have paid|previously paid|paid (?:this|the) payee (?:before|already)", a)) \
-                and not re.search(r"never paid|not (?:yet )?paid", a)
+                and not re.search(r"never paid|not (?:yet )?paid|(?:payee|counterparty) is new|new payee", a)
         elif kw == "event.success":
             neg = bool(re.search(r"failed|unsuccessful|did not|not work|didn't", a))
         elif kw == "txn.geo_is_home":
@@ -601,16 +622,13 @@ def parse_atom(a, qv, lists):
             raise CompileError(f"no value for {kw}")
         return {"fact": kw, "op": op, "value": kind_vals[0]}
 
-    if typed:
-        value = int(typed.group(1))
-    else:
-        scal = [x for x in lits if not isinstance(x, list)]
-        if kind == "num":
-            ints = [x for x in scal if isinstance(x, int) and not isinstance(x, bool)]
-            scal = ints or scal
-        if not scal:
-            if kw.startswith("unknown."):
-                return {"fact": kw, "op": op, "value": None}
-            raise CompileError(f"no value in atom: {a!r}")
-        value = scal[0]
+    scal = [x for x in lits if not isinstance(x, list)]
+    if kind == "num":
+        ints = [x for x in scal if isinstance(x, int) and not isinstance(x, bool)]
+        scal = ints or scal
+    if not scal:
+        if kw.startswith("unknown."):
+            return {"fact": kw, "op": op, "value": None}
+        raise CompileError(f"no value in atom: {a!r}")
+    value = scal[0]
     return {"fact": kw, "op": op, "value": value}
